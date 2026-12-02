@@ -1,0 +1,339 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pink Flip Clock</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: transparent;
+  font-family: Arial, sans-serif;
+}
+
+.clock {
+  display: flex;
+  gap: 7px;
+  width: min(94vw, 430px);
+}
+
+.clock-card {
+  position: relative;
+  flex: 1;
+  aspect-ratio: 0.76 / 1;
+  background: #F8DDE6;
+  border-radius: 22px;
+  overflow: hidden;
+  perspective: 900px;
+}
+
+/* 숫자 기본 스타일 */
+.digit {
+  position: absolute;
+  inset: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(75px, 22vw, 145px);
+  font-weight: 900;
+  color: #B76E86;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -5px;
+  line-height: 1;
+}
+
+/* 위아래 숫자판 */
+.half {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 50%;
+  overflow: hidden;
+  background: #F8DDE6;
+}
+
+.half.top {
+  top: 0;
+  z-index: 1;
+}
+
+.half.bottom {
+  bottom: 0;
+  z-index: 2;
+}
+
+.half span,
+.flip-face span {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 200%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font: inherit;
+  transform: translateY(-18px);
+}
+
+.half.top span,
+.flip-face.top-face span {
+  top: 0;
+}
+
+.half.bottom span,
+.flip-face.bottom-face span {
+  top: -100%;
+}
+
+/* 중앙 구분선 */
+.digit::after {
+  content: "";
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgba(255,255,255,0.75);
+  pointer-events: none;
+}
+
+/* 플립 애니메이션 판 */
+.flip-container {
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 50%;
+  perspective: 900px;
+  pointer-events: none;
+}
+
+.flip-panel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: bottom center;
+  transform-style: preserve-3d;
+  animation: flipDown 0.38s ease-in forwards;
+  will-change: transform;
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #F8DDE6;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flip-face span {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 200%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(75px, 22vw, 145px);
+  font-weight: 900;
+  color: #B76E86;
+  letter-spacing: -5px;
+  line-height: 1;
+  transform: translateY(-18px);
+}
+
+.flip-face.front-face {
+  transform: rotateX(0deg);
+  z-index: 2;
+}
+
+.flip-face.back-face {
+  transform: rotateX(180deg);
+  z-index: 1;
+}
+
+/* 위쪽 판이 아래로 넘어가는 효과 */
+@keyframes flipDown {
+  0% {
+    transform: rotateX(0deg);
+  }
+
+  40% {
+    filter: brightness(0.88);
+  }
+
+  100% {
+    transform: rotateX(-180deg);
+  }
+}
+
+/* 하단 정보 */
+.bottom-label {
+  position: absolute;
+  z-index: 12;
+  bottom: 10px;
+  color: #6C6C6B;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.left-label {
+  left: 10px;
+}
+
+.right-label {
+  right: 10px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="clock">
+
+  <div class="clock-card">
+    <div class="digit" id="hours"></div>
+    <span class="bottom-label left-label" id="ampm">AM</span>
+  </div>
+
+  <div class="clock-card">
+    <div class="digit" id="minutes"></div>
+    <span class="bottom-label right-label" id="day">MONDAY</span>
+  </div>
+
+</div>
+
+<script>
+const dayNames = [
+  "SUNDAY", "MONDAY", "TUESDAY",
+  "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"
+];
+
+const ANIMATION_TIME = 380;
+
+function makeHalf(value, position) {
+  const half = document.createElement("div");
+  half.className = `half ${position}`;
+  half.innerHTML = `<span>${value}</span>`;
+  return half;
+}
+
+function setDigit(element, value) {
+  element.innerHTML = "";
+  element.append(
+    makeHalf(value, "top"),
+    makeHalf(value, "bottom")
+  );
+}
+
+function flipDigit(element, newValue) {
+  const top = element.querySelector(".half.top");
+
+  if (!top) {
+    setDigit(element, newValue);
+    return;
+  }
+
+  const oldValue = top.querySelector("span").textContent;
+
+  if (oldValue === newValue) return;
+
+  // 이전 애니메이션이 남아 있다면 정리
+  const previousFlip = element.querySelector(".flip-container");
+  if (previousFlip) previousFlip.remove();
+
+  // 새 숫자의 아래쪽 절반을 먼저 표시
+  const oldBottom = element.querySelector(".half.bottom");
+  oldBottom.replaceWith(makeHalf(newValue, "bottom"));
+
+  // 플립 컨테이너
+  const container = document.createElement("div");
+  container.className = "flip-container";
+
+  const panel = document.createElement("div");
+  panel.className = "flip-panel";
+
+  // 앞면: 이전 숫자
+  const front = document.createElement("div");
+  front.className = "flip-face front-face";
+  front.innerHTML = `<span>${oldValue}</span>`;
+
+  // 뒷면: 새로운 숫자
+  const back = document.createElement("div");
+  back.className = "flip-face back-face";
+  back.innerHTML = `<span>${newValue}</span>`;
+
+  panel.append(front, back);
+  container.appendChild(panel);
+  element.appendChild(container);
+
+  // 애니메이션 종료 후 숫자판을 새 숫자로 교체
+  panel.addEventListener("animationend", () => {
+    container.remove();
+    top.replaceWith(makeHalf(newValue, "top"));
+  }, { once: true });
+}
+
+function updateClock() {
+  const now = new Date();
+
+  let hour = now.getHours();
+  const ampm = hour >= 12 ? "PM" : "AM";
+
+  hour = hour % 12 || 12;
+
+  const hours = String(hour).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+
+  flipDigit(document.getElementById("hours"), hours);
+  flipDigit(document.getElementById("minutes"), minutes);
+
+  document.getElementById("ampm").textContent = ampm;
+  document.getElementById("day").textContent =
+    dayNames[now.getDay()];
+}
+
+function initializeClock() {
+  const now = new Date();
+
+  let hour = now.getHours();
+  hour = hour % 12 || 12;
+
+  setDigit(
+    document.getElementById("hours"),
+    String(hour).padStart(2, "0")
+  );
+
+  setDigit(
+    document.getElementById("minutes"),
+    String(now.getMinutes()).padStart(2, "0")
+  );
+
+  document.getElementById("ampm").textContent =
+    now.getHours() >= 12 ? "PM" : "AM";
+
+  document.getElementById("day").textContent =
+    dayNames[now.getDay()];
+}
+
+initializeClock();
+setInterval(updateClock, 1000);
+</script>
+
+</body>
+</html>

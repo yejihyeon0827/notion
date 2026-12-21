@@ -1,41 +1,130 @@
-from pathlib import Path
 
-p = Path("/mnt/data/notion_blue_calendar_widget.html")
-html = p.read_text(encoding="utf-8")
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blue Calendar Widget</title>
+<style>
+:root{--blue:#3979cf;--blue2:#eaf1ff;--line:#dce5f5;--ink:#303440;--muted:#a8adba}
+*{box-sizing:border-box;font-family:system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif}
+body{margin:0;background:transparent;font-family:Arial,"Malgun Gothic",sans-serif;color:var(--ink)}
+.widget{width:min(100%,400px);margin:0 auto;padding:7px;border:1px solid #d2e0f8;border-radius:18px;background:#fff;box-shadow:0 4px 13px rgba(80,120,190,.06)}
+.monthbar{height:38px;border-radius:14px;background:linear-gradient(110deg,#eef3ff,#e7efff);display:flex;align-items:center;justify-content:space-between;padding:0 12px;margin-bottom:5px}
+.monthbar button{border:0;background:transparent;color:#4b5568;font-size:20px;line-height:1;cursor:pointer;width:22px;height:25px}
+.month-label{font-family:system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;font-size:19px;letter-spacing:-.5px}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.cell{min-width:0;display:flex;align-items:center;justify-content:center;border-right:1px solid var(--line);border-bottom:1px solid var(--line);height:36px;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;font-size:14px;position:relative}
+.cell:nth-child(7n){border-right:0}.cell:nth-last-child(-n+7){border-bottom:0}
+.weekday{height:36px;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;font-size:14px;background:#fbfcff}
+.sun,.sat{color:var(--blue)}.outside{color:#b8bbc4}.day{border:0;background:transparent;color:inherit;font:inherit;width:23px;height:23px;border-radius:50%;cursor:pointer}
+.day:hover{background:#edf3ff}.selected .day{background:var(--blue);color:#fff}.today:not(.selected) .day{outline:1.5px solid #8eb3eb}
+.agenda{margin-top:7px;border:1px solid var(--line);border-radius:13px;overflow:hidden}
+.agenda-head{min-height:30px;background:linear-gradient(100deg,#edf3ff,#e7efff);display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px 9px}
+.agenda-title{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;color:#2868b9;font-size:14px}
+.date-pill{border-radius:24px;background:#dce9ff;color:#2868b9;padding:4px 8px;font-size:10px;white-space:nowrap}
+.events{padding:4px 9px 6px}.event{display:flex;align-items:center;gap:7px;padding:5px 1px;border-bottom:1px solid #f0f2f6}.event:last-child{border-bottom:0}
+.dot{width:7px;height:7px;border-radius:50%;background:#5790dc;flex:none}.event-name{font-size:12px;flex:1;overflow-wrap:anywhere}.event-time{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic",sans-serif;color:#858b9b;font-size:11px;white-space:nowrap}
+.empty{padding:9px 2px;color:#9aa1af;text-align:center;font-size:10px}
+.add-area{padding:6px 9px 8px;border-top:1px solid #edf0f6;background:#fff}
+.add-toggle{border:1px solid #d6e3f8;background:#f7faff;color:#326fbd;border-radius:8px;padding:5px 8px;font-size:10px;cursor:pointer}
+.form{display:none;grid-template-columns:1fr 88px auto;gap:4px;margin-top:5px}.form.open{display:grid}
+button,input{font-family:inherit}
+input{min-width:0;border:1px solid #dce4f1;border-radius:10px;padding:10px;font:14px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;color:var(--ink);background:white}
+.form button{border:0;border-radius:6px;background:var(--blue);color:white;padding:0 7px;font-size:10px;cursor:pointer}
+.delete{border:0;background:transparent;color:#a2a8b3;font-size:18px;cursor:pointer;padding:0 4px}
+@media(max-width:420px){.widget{width:100%}.form{grid-template-columns:1fr 78px}.form button{grid-column:1/-1;padding:6px}}
+</style>
+</head>
+<body>
+<div class="widget">
+  <header class="monthbar">
+    <button id="prev" aria-label="이전 달">‹</button>
+    <div class="month-label" id="monthLabel"></div>
+    <button id="next" aria-label="다음 달">›</button>
+  </header>
+  <div class="grid" id="calendar" aria-label="달력"></div>
+  <section class="agenda">
+    <div class="agenda-head">
+      <div class="agenda-title">오늘의 일정</div>
+      <div class="date-pill" id="selectedLabel"></div>
+    </div>
+    <div class="events" id="events"></div>
+    <div class="add-area">
+      <button class="add-toggle" id="toggleForm">＋ 일정 추가</button>
+      <form class="form" id="eventForm">
+        <input id="eventName" type="text" placeholder="일정 내용을 입력하세요" maxlength="80" required>
+        <input id="eventTime" type="time" value="14:00">
+        <button type="submit">저장</button>
+      </form>
+    </div>
+  </section>
+</div>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id);
+ const now=new Date(); let viewYear=now.getFullYear(),viewMonth=now.getMonth();
+ let selected=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+ const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+ const storageKey='blueCalendarWidgetEvents_v1';
+ let events={}; try{events=JSON.parse(localStorage.getItem(storageKey)||'{}')}catch(e){events={}}
+ const weekdays=['일','월','화','수','목','금','토'];
+ const pad=n=>String(n).padStart(2,'0');
 
-old = """    items
-      .slice()
-      .sort((a,b) => a.time.localeCompare(b.time))
-      .forEach((item,index) => {
-
-        const row = document.createElement('div');"""
-
-new = """    items
-      .map((item, originalIndex) => ({ item, originalIndex }))
-      .sort((a,b) => (a.item.time || '').localeCompare(b.item.time || ''))
-      .forEach(({ item, originalIndex }) => {
-
-        const row = document.createElement('div');"""
-
-if old not in html:
-    raise ValueError("일정 렌더링 코드를 찾지 못해 파일을 수정하지 않았습니다.")
-
-html = html.replace(old, new)
-
-old_delete = """          events[key(selected)].splice(index,1);
-
-          if(!events[key(selected)].length)
-            delete events[key(selected)];"""
-
-new_delete = """          const selectedKey = key(selected);
-          events[selectedKey].splice(originalIndex, 1);
-
-          if(!events[selectedKey].length)
-            delete events[selectedKey];"""
-
-if old_delete not in html:
-    raise ValueError("삭제 처리 코드를 찾지 못해 파일을 수정하지 않았습니다.")
-
-html = html.replace(old_delete, new_delete)
-p.write_text(html, encoding="utf-8")
-print(f"삭제 인덱스 오류를 수정한 전체 HTML을 저장했습니다: {p}")
+ function save(){localStorage.setItem(storageKey,JSON.stringify(events))}
+ function render(){
+   $('monthLabel').textContent=`${viewYear} ${viewMonth+1}월`;
+   const cal=$('calendar');cal.innerHTML='';
+   ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach((w,i)=>{
+     const el=document.createElement('div');el.className='cell weekday '+(i===0?'sun':i===6?'sat':'');el.textContent=w;cal.appendChild(el);
+   });
+   const first=new Date(viewYear,viewMonth,1),start=new Date(viewYear,viewMonth,1-first.getDay());
+   const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
+   const cellCount = Math.ceil((first.getDay() + totalDays) / 7) * 7;
+   for(let i=0;i<cellCount;i++){
+     const d=new Date(start);d.setDate(start.getDate()+i);
+     const cell=document.createElement('div');cell.className='cell';
+     if(d.getMonth()!==viewMonth)cell.classList.add('outside');
+     if(d.getDay()===0)cell.classList.add('sun');if(d.getDay()===6)cell.classList.add('sat');
+     if(key(d)===key(selected))cell.classList.add('selected');
+     if(key(d)===key(now))cell.classList.add('today');
+     const b=document.createElement('button');b.className='day';b.textContent=d.getDate();b.type='button';
+     b.setAttribute('aria-label',`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 선택`);
+     b.addEventListener('click',()=>{selected=new Date(d);viewYear=d.getFullYear();viewMonth=d.getMonth();render()});
+     cell.appendChild(b);cal.appendChild(cell);
+   }
+   $('selectedLabel').textContent=`${selected.getMonth()+1}월 ${selected.getDate()}일 (${weekdays[selected.getDay()]})`;
+   renderEvents();
+ }
+ function renderEvents(){
+   const list=$('events');list.innerHTML='';const items=events[key(selected)]||[];
+   if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='등록된 일정이 없습니다.';list.appendChild(empty);return}
+   items.map((item,originalIndex)=>({item,originalIndex}))
+     .sort((a,b)=>(a.item.time||'').localeCompare(b.item.time||''))
+     .forEach(({item,originalIndex})=>{
+     const row=document.createElement('div');row.className='event';
+     const dot=document.createElement('span');dot.className='dot';
+     const name=document.createElement('span');name.className='event-name';name.textContent=item.name;
+     const time=document.createElement('span');time.className='event-time';time.textContent=item.time?formatTime(item.time):'시간 미정';
+     const del=document.createElement('button');del.className='delete';del.type='button';del.textContent='×';del.title='일정 삭제';
+     del.addEventListener('click',()=>{
+       const selectedKey=key(selected);
+       if(!events[selectedKey]) return;
+       events[selectedKey].splice(originalIndex,1);
+       if(!events[selectedKey].length) delete events[selectedKey];
+       save();
+       renderEvents();
+     });
+     row.append(dot,name,time,del);list.appendChild(row);
+   });
+ }
+ function formatTime(t){const [h,m]=t.split(':').map(Number);const ap=h<12?'오전':'오후';const hh=h%12||12;return `${ap} ${hh}:${pad(m)}`}
+ $('prev').addEventListener('click',()=>{viewMonth--;if(viewMonth<0){viewMonth=11;viewYear--}render()});
+ $('next').addEventListener('click',()=>{viewMonth++;if(viewMonth>11){viewMonth=0;viewYear++}render()});
+ $('toggleForm').addEventListener('click',()=>{$('eventForm').classList.toggle('open');if($('eventForm').classList.contains('open'))$('eventName').focus()});
+ $('eventForm').addEventListener('submit',e=>{e.preventDefault();const name=$('eventName').value.trim();if(!name)return;const k=key(selected);(events[k]??=[]).push({name,time:$('eventTime').value||''});save();$('eventName').value='';$('eventForm').classList.remove('open');renderEvents()});
+ render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quick Memo</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: transparent;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", "Malgun Gothic", sans-serif;
+}
+
+.memo-widget {
+  width: 100%;
+  min-height: 180px;
+  padding: 20px;
+  background: #FAF5DF;
+  border: none;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.memo-input {
+  width: 100%;
+  min-height: 105px;
+  flex: 1;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  padding: 4px;
+  color: #665F50;
+  font-size: 14px;
+  line-height: 1.7;
+  font-family: inherit;
+}
+
+.memo-input::placeholder {
+  color: #B5B1A5;
+}
+
+.memo-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.save-button {
+  border: none;
+  border-radius: 30px;
+  background: #858F50;
+  color: #FFFFFF;
+  padding: 10px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.save-button:hover {
+  background: #707B40;
+}
+
+.save-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="memo-widget">
+
+  <textarea
+    id="memoInput"
+    class="memo-input"
+    placeholder="메모를 입력하세요..."
+  ></textarea>
+
+  <div class="memo-footer">
+    <button
+      id="saveButton"
+      class="save-button"
+      type="button"
+      onclick="saveMemo()"
+    >
+      저장하기
+    </button>
+  </div>
+
+</div>
+
+<script>
+const API_URL = ""; 
+// Notion 연결 서버 주소를 설정하면 실제 저장 기능이 작동합니다.
+
+async function saveMemo() {
+  const input = document.getElementById("memoInput");
+  const button = document.getElementById("saveButton");
+  const content = input.value.trim();
+
+  if (!content) {
+    alert("메모 내용을 입력해 주세요.");
+    input.focus();
+    return;
+  }
+
+  if (!API_URL) {
+    alert("아직 노션 데이터베이스 연결 설정이 필요합니다.");
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "저장 중...";
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        content: content
+      })
+    });
+
+    if (!response.ok) {
+      throw new Error("저장 실패");
+    }
+
+    input.value = "";
+    alert("메모가 저장되었습니다!");
+
+  } catch (error) {
+    alert("저장에 실패했습니다. 다시 시도해 주세요.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "저장하기";
+  }
+}
+</script>
+
+</body>
+</html>

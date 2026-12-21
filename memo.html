@@ -76,7 +76,6 @@ body {
   opacity: 0.65;
   cursor: wait;
 }
-
 </style>
 </head>
 
@@ -104,8 +103,7 @@ body {
 </div>
 
 <script>
-const API_URL = ""; 
-// Notion 연결 서버 주소를 설정하면 실제 저장 기능이 작동합니다.
+const API_URL = "https://notion-memo.zilin5.workers.dev";
 
 async function saveMemo() {
   const input = document.getElementById("memoInput");
@@ -115,11 +113,6 @@ async function saveMemo() {
   if (!content) {
     alert("메모 내용을 입력해 주세요.");
     input.focus();
-    return;
-  }
-
-  if (!API_URL) {
-    alert("아직 노션 데이터베이스 연결 설정이 필요합니다.");
     return;
   }
 
@@ -137,15 +130,18 @@ async function saveMemo() {
       })
     });
 
-    if (!response.ok) {
-      throw new Error("저장 실패");
+    const result = await response.json();
+
+    if (!response.ok || !result.ok) {
+      throw new Error(result.message || "저장 실패");
     }
 
     input.value = "";
     alert("메모가 저장되었습니다!");
 
   } catch (error) {
-    alert("저장에 실패했습니다. 다시 시도해 주세요.");
+    console.error("Memo save error:", error);
+    alert("저장에 실패했습니다.\n" + error.message);
   } finally {
     button.disabled = false;
     button.textContent = "저장하기";
